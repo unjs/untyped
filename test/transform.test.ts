@@ -137,6 +137,16 @@ describe("transform (functions)", () => {
       });
     }
   });
+
+  it("keeps async and generator functions assigned to a variable", () => {
+    const result = transform(`
+      const load = async () => { await 1 }
+      const each = function* () { yield 1 }
+    `);
+
+    expect(result).toMatch(/async function load\(\)/);
+    expect(result).toMatch(/function\* each\(\)/);
+  });
 });
 
 describe("transform (jsdoc)", () => {
