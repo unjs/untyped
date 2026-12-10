@@ -176,6 +176,9 @@ function getTsType(type: TypeDescriptor | TypeDescriptor[], opts: GenerateTypesO
 }
 
 export function genFunctionType(schema: Schema, opts: GenerateTypesOptions) {
+  if (!schema.args && !schema.returns) {
+    return "Function";
+  }
   return `(${genFunctionArgs(schema.args, opts)}) => ${getTsType(schema.returns || [], opts)}`;
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveSchema, generateTypes } from "../src";
+import { resolveSchema, generateTypes, generateMarkdown } from "../src";
 
 describe("resolveSchema", () => {
   it("basic", async () => {
@@ -175,6 +175,33 @@ export interface Untyped {
 }
 `.trim(),
     );
+  });
+
+  it("does not infer a zero-argument signature for functions without metadata", async () => {
+    const schema = await resolveSchema({
+      globals: {
+        id: (globalName: string) => `__${globalName}`,
+        nuxt: (globalName: string) => `$${globalName}`,
+      },
+      known: {
+        $schema: { type: "function", args: [], returns: { type: "string" } },
+      },
+      explicitArgs: {
+        $schema: { type: "function", args: [] },
+      },
+      explicitReturn: {
+        $schema: { type: "function", returns: { type: "number" } },
+      },
+    });
+    const types = generateTypes(schema);
+    expect(types).toContain("id: Function,");
+    expect(types).toContain("nuxt: Function,");
+    expect(types).toContain("known: () => string,");
+    expect(types).toContain("explicitArgs: () => any,");
+    expect(types).toContain("explicitReturn: () => number,");
+    const markdown = generateMarkdown(schema);
+    expect(markdown).toContain("```ts\nFunction\n```");
+    expect(markdown).toContain("```ts\n() => string\n```");
   });
 
   it("extracts type imports to top-level", async () => {
