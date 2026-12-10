@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import ts from "typescript";
 import { resolveSchema, generateTypes, generateMarkdown } from "../src";
 
 describe("resolveSchema", () => {
@@ -194,14 +195,43 @@ export interface Untyped {
       },
     });
     const types = generateTypes(schema);
-    expect(types).toContain("id: Function,");
-    expect(types).toContain("nuxt: Function,");
+    expect(types).toContain("id: globalThis.Function,");
+    expect(types).toContain("nuxt: globalThis.Function,");
     expect(types).toContain("known: () => string,");
     expect(types).toContain("explicitArgs: () => any,");
     expect(types).toContain("explicitReturn: () => number,");
     const markdown = generateMarkdown(schema);
-    expect(markdown).toContain("```ts\nFunction\n```");
+    expect(markdown).toContain("```ts\nglobalThis.Function\n```");
     expect(markdown).toContain("```ts\n() => string\n```");
+  });
+
+  it("does not shadow the built-in Function type with the interface name", async () => {
+    const schema = await resolveSchema({ run: () => 42 });
+    const types = generateTypes(schema, { interfaceName: "Function" });
+    const source = `${types}
+const config: Function = { run: () => 42 };
+config.run("value");
+`;
+    const filename = "generated-function.ts";
+    const options: ts.CompilerOptions = {
+      strict: true,
+      noEmit: true,
+      target: ts.ScriptTarget.ES2022,
+      types: [],
+      skipLibCheck: true,
+    };
+    const host = ts.createCompilerHost(options);
+    const getSourceFile = host.getSourceFile.bind(host);
+    host.getSourceFile = (file, ...args) =>
+      file === filename
+        ? ts.createSourceFile(file, source, options.target!, true)
+        : getSourceFile(file, ...args);
+    const diagnostics = ts.getPreEmitDiagnostics(ts.createProgram([filename], options, host));
+    expect(
+      diagnostics.map((diagnostic) =>
+        ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+      ),
+    ).toEqual([]);
   });
 
   it("extracts type imports to top-level", async () => {
